@@ -168,13 +168,21 @@ def _merge_unix_path(
         )
 
 
-def _uses_unix_endpoints(spec: FederationSpec) -> bool:
-    return any(
-        isinstance(endpoint, Endpoint) and endpoint.transport == "unix"
+def _endpoint_transports(spec: FederationSpec) -> set[str]:
+    return {
+        endpoint.transport
         for instance in spec.instances
         if isinstance(instance, InstanceSpec)
         for endpoint in (*instance.telemetry, *instance.control)
-    )
+        if isinstance(endpoint, Endpoint)
+    }
+
+
+def _reject_schema_1_endpoints(spec: FederationSpec) -> None:
+    transports = _endpoint_transports(spec)
+    for transport in ("unix", "tcp"):
+        if transport in transports:
+            raise SpecError(f"{transport} endpoints require schema 2")
 
 
 @dataclass
@@ -205,8 +213,8 @@ class FederationSpec:
                 f"unsupported manifest schema {self.schema}; this release reads schema "
                 f"{supported}"
             )
-        if self.schema == 1 and _uses_unix_endpoints(self):
-            raise SpecError("unix endpoints require schema 2")
+        if self.schema == 1:
+            _reject_schema_1_endpoints(self)
         try:
             self.timing = TimingPolicy.coerce(self.timing)
         except ValueError as exc:
@@ -250,7 +258,7 @@ class FederationSpec:
         return self
 
     def to_json(self) -> dict[str, Any]:
-        schema = 2 if _uses_unix_endpoints(self) else self.schema
+        schema = 2 if _endpoint_transports(self) & {"unix", "tcp"} else self.schema
         return {
             "schema": schema,
             "name": self.name,

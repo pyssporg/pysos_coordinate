@@ -74,6 +74,20 @@ Unix endpoint must declare `"schema": 2`; reading such an endpoint under schema
 1 fails with `unix endpoints require schema 2`. Mixed UDP and Unix endpoints in
 one federation are allowed.
 
+**TCP** (schema 2 only, the `Bus` address form):
+
+| Key | Type | Default | Rule |
+| --- | --- | --- | --- |
+| `transport` | str | — | required, exactly `"tcp"` |
+| `host` | str | — | required, non-empty; `"*"` binds every host |
+| `port` | int | — | required, `1..65535`; a bool is not an int |
+
+TCP JSON emits exactly `{"transport": "tcp", "host": ..., "port": ...}` and the
+address renders as `tcp://host:port`. A manifest with a TCP endpoint must
+declare `"schema": 2`; under schema 1 it fails with `tcp endpoints require
+schema 2`. TCP endpoints are addresses only: the manifest never says which
+side binds, and the supervisor never binds them.
+
 ## Metadata the supervisor consumes
 
 The schema is the cross-package contract; the supervisor deliberately uses only

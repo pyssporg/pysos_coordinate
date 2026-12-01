@@ -119,6 +119,19 @@ def test_schema_1_rejects_unix_endpoints() -> None:
         FederationSpec.from_json(payload)
 
 
+def test_schema_1_rejects_tcp_endpoints() -> None:
+    spec = FederationSpec(
+        "demo", [_instance("alpha", telemetry=[Endpoint.tcp(5559)])], schema=1
+    )
+    with pytest.raises(SpecError, match="tcp endpoints require schema 2"):
+        spec.validate()
+    assert spec.to_json()["schema"] == 2
+    payload = spec.to_json()
+    payload["schema"] = 1
+    with pytest.raises(SpecError, match="tcp endpoints require schema 2"):
+        FederationSpec.from_json(payload)
+
+
 def test_unix_auto_upgrades_to_schema_2() -> None:
     spec = FederationSpec(
         "demo", [_instance("alpha", telemetry=[Endpoint.unix("/tmp/alpha.sock")])]

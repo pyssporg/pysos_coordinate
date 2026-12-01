@@ -30,6 +30,9 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff"]
+# The optional opaque relay (`pysos-coordinate bus`) is the only part that needs
+# a third-party runtime. The core package never imports pyzmq.
+bus = ["pyzmq>=25"]
 
 [project.scripts]
 pysos-coordinate = "pysos_coordinate.cli:main"

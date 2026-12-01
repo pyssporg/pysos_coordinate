@@ -40,9 +40,10 @@ It owns no model semantics.
 
 - **No engine knowledge.** This package never imports or knows about SSP, FMU,
   FMI, DIS, SysML, Modelica, or any specific simulator.
-- **No protocol knowledge.** Endpoints are addresses: UDP host/port pairs or
-  Unix socket paths. Payloads, encodings, discovery, and wire formats are out of
-  scope.
+- **No payload knowledge.** Endpoints are addresses: UDP host/port pairs, Unix
+  socket paths, ZeroMQ-style `tcp://host:port` pairs, or `ipc://<path>` pairs.
+  Payloads, encodings, and wire formats are out of scope. The optional `bus`
+  relay forwards opaque frames and never parses them.
 - **Explicit timing policy.** `TimingPolicy.WALL_CLOCK` is the only supported
   policy at 0.4.0. A manifest declaring anything else is rejected with a clear
   error. Deterministic lock-step co-simulation and any master algorithm remain
@@ -51,7 +52,8 @@ It owns no model semantics.
   the supervisor never runs an engine in-process.
 - **No shell.** Commands are argv lists passed with `shell=False`. A command is
   never a string that a shell parses.
-- **Standard library only at runtime.** `dependencies = []` is a commitment.
+- **Standard library only in the base install.** `dependencies = []` is a
+  commitment; the optional `bus` extra adds `pyzmq`, imported lazily.
 - **No dependency on `pyssp_*`.** Sibling packages may be integrated later
   through public modules, never imported from internals, and never required.
 - **`EntityRef` is local at 0.4.0.** It duplicates the `pysos_interop` shape by

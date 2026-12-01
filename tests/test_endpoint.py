@@ -73,4 +73,69 @@ def test_rejects_invalid_endpoint_combinations() -> None:
     with pytest.raises(ValueError, match="after '@'"):
         Endpoint.unix("@")
     with pytest.raises(ValueError, match="transport"):
-        Endpoint("127.0.0.1", 5501, transport="tcp")
+        Endpoint("127.0.0.1", 5501, transport="sctp")
+
+
+def test_tcp_construction_address_and_json() -> None:
+    endpoint = Endpoint.tcp(5559)
+    assert endpoint == Endpoint(host="*", port=5559, transport="tcp")
+    assert endpoint.address == "tcp://*:5559"
+    assert str(endpoint) == "tcp://*:5559"
+    assert Endpoint.tcp(5560, host="127.0.0.1").address == "tcp://127.0.0.1:5560"
+    assert endpoint.to_json() == {"transport": "tcp", "host": "*", "port": 5559}
+    assert Endpoint.from_json(endpoint.to_json()) == endpoint
+    assert len({Endpoint.tcp(5559), Endpoint.tcp(5559)}) == 1
+
+
+def test_tcp_from_address() -> None:
+    assert Endpoint.from_address("tcp://127.0.0.1:5560") == Endpoint.tcp(5560, "127.0.0.1")
+    assert Endpoint.from_address("tcp://*:5559") == Endpoint.tcp(5559)
+    for text in (
+        "127.0.0.1:5559",
+        "udp://host:1",
+        "tcp://noport",
+        "tcp://:5559",
+        "tcp://host:notint",
+    ):
+        with pytest.raises(ValueError):
+            Endpoint.from_address(text)
+
+
+def test_tcp_rejects_path_and_bad_port() -> None:
+    with pytest.raises(ValueError, match="must not declare a unix path"):
+        Endpoint(transport="tcp", port=5559, path="/tmp/a.sock")
+    with pytest.raises(ValueError, match="port out of range"):
+        Endpoint.tcp(0)
+
+
+def test_ipc_construction_address_and_json() -> None:
+    endpoint = Endpoint.ipc("/tmp/alpha.sock")
+    assert endpoint == Endpoint(transport="ipc", path="/tmp/alpha.sock")
+    assert endpoint.address == "ipc:///tmp/alpha.sock"
+    assert str(endpoint) == "ipc:///tmp/alpha.sock"
+    assert Endpoint.ipc("@alpha").address == "ipc://@alpha"
+    assert endpoint.to_json() == {"transport": "ipc", "path": "/tmp/alpha.sock"}
+    assert Endpoint.from_json(endpoint.to_json()) == endpoint
+    assert Endpoint.from_json({"transport": "ipc", "path": "@alpha"}) == Endpoint.ipc("@alpha")
+    assert len({Endpoint.ipc("@alpha"), Endpoint.ipc("@alpha")}) == 1
+
+
+def test_ipc_from_address() -> None:
+    assert Endpoint.from_address("ipc:///tmp/alpha.sock") == Endpoint.ipc("/tmp/alpha.sock")
+    assert Endpoint.from_address("ipc://@alpha") == Endpoint.ipc("@alpha")
+
+
+def test_ipc_rejects_missing_or_relative_path() -> None:
+    with pytest.raises(ValueError, match="requires a path"):
+        Endpoint(transport="ipc")
+    with pytest.raises(ValueError, match="absolute or '@name'"):
+        Endpoint.ipc("relative.sock")
+    with pytest.raises(ValueError, match="non-empty"):
+        Endpoint.from_address("ipc://")
+
+
+def test_ipc_rejects_port_and_host() -> None:
+    with pytest.raises(ValueError, match="must not declare a port"):
+        Endpoint(transport="ipc", port=5501, path="@alpha")
+    with pytest.raises(ValueError, match="must not declare a host"):
+        Endpoint(host="0.0.0.0", transport="ipc", path="@alpha")

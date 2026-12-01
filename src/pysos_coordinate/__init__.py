@@ -6,6 +6,7 @@ run models and knows nothing about SSP, FMU, DIS, or SysML.
 
 from __future__ import annotations
 
+from .bus import Bus, BusError
 from .endpoint import Endpoint
 from .entity import EntityRef
 from .ports import PortAllocator, UnixAllocator
@@ -22,6 +23,8 @@ from .timing import TimingPolicy
 __version__ = "0.4.0"
 
 __all__ = [
+    "Bus",
+    "BusError",
     "Endpoint",
     "EntityRef",
     "Federation",

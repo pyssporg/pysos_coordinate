@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Optional opaque ZeroMQ relay: `Bus(frontend, backend, capture=None)`,
+  `BusError`, and `pysos-coordinate bus --frontend ... --backend ...
+  [--capture ...]`. It is libzmq's `XPUB`/`XSUB` proxy with
+  `ONLY_FIRST_SUBSCRIBE` and an optional raw `PUSH` capture tap; it decodes
+  nothing.
+- TCP endpoints: `Endpoint.tcp(port, host="*")`, `Endpoint.from_address`, and
+  `tcp://host:port` JSON, schema 2 only, so a manifest can declare the relay's
+  frontend, backend, and capture addresses.
+- The `bus` extra (`pyzmq>=25`); importing the package or the CLI never loads
+  it.
+- Relay gating: `Bus(min_subscribers=..., subscriber_timeout=..., ready_file=...)`
+  and `pysos-coordinate bus --min-subscribers N --ready-file PATH
+  --subscriber-timeout S`. Subscriber connections are counted through the
+  `XPUB` monitor (attached before bind), and the ready file is written just
+  before `zmq.proxy` starts.
+
+### Changed
+
+- Intent scope now includes the optional opaque relay, and "no protocol
+  knowledge" is narrowed to "no payload knowledge". The base install keeps
+  `dependencies = []`.
+
 ## [0.4.0] - 2026-11-24
 
 Unix domain socket endpoints and a runnable README quickstart.

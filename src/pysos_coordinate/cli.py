@@ -1,4 +1,4 @@
-"""Command line entry point: ``pysos-coordinate {run,validate,ports}``."""
+"""Command line entry point: ``pysos-coordinate {run,validate,ports,bus}``."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .endpoint import Endpoint
 from .ports import PortAllocator
 from .spec import FederationSpec, SpecError
 from .supervisor import Federation
@@ -110,6 +111,20 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 0 if result.ok and not result.timed_out else 1
 
 
+def _cmd_bus(args: argparse.Namespace) -> int:
+    from .bus import Bus
+
+    Bus(
+        frontend=args.frontend,
+        backend=args.backend,
+        capture=args.capture,
+        min_subscribers=args.min_subscribers,
+        subscriber_timeout=args.subscriber_timeout,
+        ready_file=args.ready_file,
+    ).serve()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pysos-coordinate",
@@ -138,6 +153,24 @@ def build_parser() -> argparse.ArgumentParser:
     ports.add_argument("--stride", type=int, default=2)
     ports.add_argument("--json", action="store_true")
     ports.set_defaults(func=_cmd_ports)
+
+    bus = sub.add_parser("bus", help="run an opaque ZeroMQ XSUB/XPUB fan-out relay")
+    bus.add_argument("--frontend", required=True, type=Endpoint.from_address,
+                     metavar="tcp://HOST:PORT",
+                     help="publishers connect here (XSUB bind)")
+    bus.add_argument("--backend", required=True, type=Endpoint.from_address,
+                     metavar="tcp://HOST:PORT",
+                     help="subscribers connect here (XPUB bind)")
+    bus.add_argument("--capture", default=None, type=Endpoint.from_address,
+                     metavar="tcp://HOST:PORT",
+                     help="optional PUSH sink that receives a raw copy of every frame")
+    bus.add_argument("--min-subscribers", type=int, default=0, metavar="N",
+                     help="gate relaying until N subscribers have connected")
+    bus.add_argument("--subscriber-timeout", type=float, default=30.0, metavar="S",
+                     help="give up after S seconds without enough subscribers")
+    bus.add_argument("--ready-file", type=Path, default=None,
+                     help="write this file just before relaying starts")
+    bus.set_defaults(func=_cmd_bus)
     return parser
 
 

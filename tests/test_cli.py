@@ -119,5 +119,12 @@ def test_version_and_help() -> None:
     assert version.stdout.strip() == "pysos-coordinate 0.4.0"
     help_text = _run("--help")
     assert help_text.returncode == 0
-    for command in ("run", "validate", "ports"):
+    for command in ("run", "validate", "ports", "bus"):
         assert command in help_text.stdout
+
+
+def test_bus_help_lists_the_relay_options() -> None:
+    result = _run("bus", "--help")
+    assert result.returncode == 0
+    for option in ("--frontend", "--backend", "--capture"):
+        assert option in result.stdout

@@ -9,13 +9,14 @@ run models and knows nothing about SSP, FMU, DIS, or SysML.
 
 ## Install
 
-Python 3.10 or newer is required. The package has no runtime dependencies
-beyond the standard library.
+Python 3.10 or newer is required. The base package has no runtime dependencies
+beyond the standard library; the optional relay needs `pyzmq`.
 
 ```bash
 pip install pysos-coordinate                # published package
 pip install -e ".[dev]"                     # this checkout, with tests and lint
 pip install -e "repos/pysos_coordinate[dev]"  # from the workspace root
+pip install "pysos-coordinate[bus]"         # optional ZeroMQ relay
 ```
 
 ## Quickstart
@@ -69,11 +70,12 @@ normative field-by-field definition is
 
 | Module | Surface |
 | --- | --- |
-| `pysos_coordinate.endpoint` | `Endpoint(host, port)`, `Endpoint.udp(port)`, `Endpoint.unix(path)` |
+| `pysos_coordinate.endpoint` | `Endpoint(host, port)`, `Endpoint.udp(port)`, `Endpoint.unix(path)`, `Endpoint.tcp(port, host="*")` |
 | `pysos_coordinate.entity` | `EntityRef(site, application, entity, marking)` |
 | `pysos_coordinate.spec` | `InstanceSpec`, `FederationSpec`, `SpecError` |
 | `pysos_coordinate.ports` | `PortAllocator(base=5501, stride=2)`, `UnixAllocator(prefix="pysos")` |
 | `pysos_coordinate.supervisor` | `Federation`, `InstanceStatus`, `FederationResult` |
+| `pysos_coordinate.bus` | `Bus(frontend, backend, capture=None)`, `BusError` (optional `[bus]` extra) |
 | `pysos_coordinate.timing` | `TimingPolicy.WALL_CLOCK` |
 
 ```python
@@ -90,19 +92,23 @@ assert result.ok, result.exit_codes
 
 ## Endpoints
 
-An endpoint is either UDP (`host`/`port`) or a Unix domain socket (`path`):
-an absolute filesystem path such as `/run/pysos/alpha.sock`, or a Linux
-abstract name such as `@pysos-alpha`. Schema 2 adds Unix endpoints; schema 1
-manifests remain readable and round-trip unchanged. UDP JSON keeps exactly
-`{"host", "port"}`, while Unix JSON is `{"transport": "unix", "path": "..."}`.
+An endpoint is UDP (`host`/`port`), a Unix domain socket (`path`): an absolute
+filesystem path such as `/run/pysos/alpha.sock`, or a Linux abstract name such
+as `@pysos-alpha`, or a TCP address in ZeroMQ form (`tcp://host:port`). Schema 2
+adds Unix and TCP endpoints; schema 1 manifests remain readable and round-trip
+unchanged. UDP JSON keeps exactly `{"host", "port"}`, Unix JSON is
+`{"transport": "unix", "path": "..."}`, and TCP JSON is
+`{"transport": "tcp", "host": "...", "port": ...}`.
 
 ```python
 from pysos_coordinate import Endpoint
 
 udp = Endpoint.udp(5601)
 sock = Endpoint.unix("@pysos-alpha")     # or Endpoint.unix("/tmp/alpha.sock")
+relay = Endpoint.from_address("tcp://*:5559")
 assert udp.address == "127.0.0.1:5601"
 assert sock.address == "@pysos-alpha"
+assert relay.address == "tcp://*:5559"
 ```
 
 `PortAllocator.allocate(instance)` returns `(telemetry, control)` from a fixed
@@ -117,6 +123,29 @@ lowercased and sanitized to `[a-z0-9-]`, capped well under the 108-byte
 `reserve(endpoint)` and `reserve_spec(spec)` skip Unix paths already declared
 or reserved, appending `-2`, `-3`, … when needed.
 
+## Relay
+
+The optional `bus` command runs an opaque ZeroMQ `XSUB`/`XPUB` fan-out relay.
+Publishers connect `PUB` to `--frontend`; subscribers connect `SUB` to
+`--backend`. With multiple subscribers, one published frame reaches all of them
+without any participant knowing how many there are. `--capture` adds a raw tap
+of everything relayed (data **and** subscription control frames).
+
+```bash
+pip install "pysos-coordinate[bus]"
+pysos-coordinate bus --frontend tcp://*:5559 --backend tcp://*:5560
+```
+
+Add `--min-subscribers N` to hold relaying until N subscribers are attached, and
+`--ready-file PATH` to drop a marker just before relaying starts, so a publisher
+can wait for subscribers instead of sleeping. `--subscriber-timeout S` bounds
+the wait.
+
+The relay decodes nothing. It is an ordinary participant: put it in a manifest
+`command` and declare the write endpoints as `Endpoint.tcp(...)`; the
+supervisor's normal process-group teardown stops it. See
+[`docs/breakdown/02-architecture/bus.md`](docs/breakdown/02-architecture/bus.md).
+
 ## Timing
 
 Only `TimingPolicy.WALL_CLOCK` exists at 0.4.0. Each instance advances on its
@@ -129,7 +158,8 @@ non-goal of this package; it belongs to whoever owns the federation protocol.
 - Running models, engines, or protocols (SSP, FMI/FMU, DIS, SysML).
 - Time synchronisation or a master algorithm.
 - Retries, campaign scheduling, or acceptance decisions.
-- Third-party runtime dependencies.
+- Third-party runtime dependencies in the base install (the optional `bus`
+  extra adds `pyzmq`).
 
 ## Relation to the family
 
